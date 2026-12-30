@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حضور الفريق</title>
+<style>
+:root{color-scheme:light;--bg:#f6f4f1;--fg:#222;--box:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181818;--fg:#eee;--box:#262626}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:420px;margin:0 auto;padding:24px}
+input,button{box-sizing:border-box;width:100%;font-size:18px;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #999}
+input{background:var(--box);color:var(--fg)}
+button{border:0;color:#fff;background:#1b7f46;font-weight:700}
+#out{background:#c3163d}
+button:disabled{opacity:.5}
+#msg{background:var(--box);color:var(--fg);padding:14px;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>حضور الفريق</h1>
+<input id="code" aria-label="كود الموظف" placeholder="كود الموظف" inputmode="numeric" autocomplete="username">
+<input id="pin" type="password" inputmode="numeric" aria-label="الرقم السري (PIN)" placeholder="الرقم السري (PIN)" autocomplete="current-password">
+<button id="in">تسجيل حضور</button>
+<button id="out">تسجيل انصراف</button>
+<p id="msg">موقعك بيتسجل بس لما تضغط على زرار.</p>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxfB4MSYee1FPGTnaJQalcCYAtgGjGiWa_HiyMymaE5ajChQNuK0ozvjpstSPdprkFO/exec';
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+const busy = b => $('in').disabled = $('out').disabled = b;
+
+function send(type) {
+  if (!$('code').value || !$('pin').value) return say('اكتب الكود والرقم السري.');
+  if (!navigator.geolocation) return say('الموبايل ده مش بيدعم مشاركة الموقع.');
+  busy(true); say('بنحدد موقعك…');
+  navigator.geolocation.getCurrentPosition(async p => {
+    try {
+      const res = await fetch(API, { method: 'POST', body: JSON.stringify({
+        code: $('code').value.trim(), pin: $('pin').value.trim(), type,
+        lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }) });
+      const r = await res.json();
+      say(r.ok ? `تم تسجيل ${type === 'IN' ? 'الحضور' : 'الانصراف'}: ${r.name}، الساعة ${r.time}` : r.error);
+    } catch (e) {
+      say('مفيش تأكيد. راجع النت، واسأل المدير لو التسجيل اتحفظ.');
+    }
+    busy(false);
+  }, () => { say('اسمح بالوصول للموقع وشغّل الـ GPS، وحاول تاني.'); busy(false); },
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+$('in').onclick = () => send('IN');
+$('out').onclick = () => send('OUT');
+</script>
+</body>
+</html>
